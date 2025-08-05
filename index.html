@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OpenAI Summary Generator</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 1em;
+    padding: 0 1em;
+  }
+  input, button, #result {
+    width: 100%;
+    padding: 0.5em;
+    margin: 0.5em 0;
+    box-sizing: border-box;
+    font-size: 1em;
+  }
+  #result {
+    white-space: pre-wrap;
+    background: #f9f9f9;
+    border: 1px solid #ccc;
+    min-height: 140px;
+    padding: 1em;
+  }
+</style>
+</head>
+<body>
+
+<label for="query">Enter a place or topic (church, station, etc.):</label>
+<input type="text" id="query" placeholder="e.g. Milton Keynes Central railway station" />
+<button id="generateBtn">Generate Summary</button>
+
+<h2>Summary:</h2>
+<div id="result"></div>
+
+<script>
+  const STORAGE_KEY = 'openai_api_key';
+
+  async function getApiKey() {
+    let key = localStorage.getItem(STORAGE_KEY);
+    while (!key) {
+      key = prompt(
+        "⚠️ You must enter your own OpenAI API key on first use. It is stored locally in your browser.\n\nYou can get one here:\nhttps://platform.openai.com/api-keys"
+      );
+      if (key) {
+        localStorage.setItem(STORAGE_KEY, key.trim());
+      } else {
+        alert('API key is required to use this tool.');
+      }
+    }
+    return key;
+  }
+
+  async function fetchOpenAISummary(apiKey, query) {
+    const payload = {
+      model: 'gpt-4o-mini',
+      messages: [
+        {
+          role: 'system',
+          content: 'You write concise, factual paragraphs with no unnecessary fluff. Focus on clear historical and architectural details in 4-8 lines.'
+        },
+        {
+          role: 'user',
+          content: `Write a medium-length factual paragraph about: ${query}. No vague or flowery language.`
+        }
+      ],
+      temperature: 0.2,
+      max_tokens: 250,
+    };
+
+    try {
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error.message || 'OpenAI API error');
+      }
+
+      const data = await response.json();
+      return data.choices[0].message.content.trim();
+    } catch (e) {
+      return `Error generating summary: ${e.message}`;
+    }
+  }
+
+  document.getElementById('generateBtn').addEventListener('click', async () => {
+    const query = document.getElementById('query').value.trim();
+    const resultDiv = document.getElementById('result');
+    if (!query) {
+      alert('Please enter a query.');
+      return;
+    }
+
+    resultDiv.textContent = 'Loading summary...';
+
+    const apiKey = await getApiKey();
+    const openAiText = await fetchOpenAISummary(apiKey, query);
+    resultDiv.textContent = openAiText;
+
+    try {
+      await navigator.clipboard.writeText(openAiText);
+    } catch {
+      // Ignore clipboard errors
+    }
+  });
+</script>
+
+</body>
+</html>
